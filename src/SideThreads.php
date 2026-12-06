@@ -10,6 +10,7 @@
 namespace Ekumanov\SideThreads;
 
 use Carbon\Carbon;
+use Ekumanov\SideThreads\Access\SideThreadSources;
 use Flarum\Discussion\Discussion;
 use Flarum\Settings\SettingsRepositoryInterface;
 use Flarum\Tags\Tag;
@@ -196,10 +197,15 @@ class SideThreads
             $thread->save();
         } catch (UniqueConstraintViolationException) {
             // A concurrent first reply created it a moment ago.
+            SideThreadSources::flush();
+
             return $this->find($source, $member);
         }
 
         $thread->tags()->attach($this->tag()->id);
+
+        // Visibility checks earlier in this request didn't know this source.
+        SideThreadSources::flush();
 
         return $thread;
     }

@@ -29,14 +29,15 @@ use Illuminate\Database\Eloquent\Builder;
 class ScopeDiscussionVisibility
 {
     /**
-     * Rule 1 nests a "visible discussions" query in this very scope. Inside it
-     * the rule is replaced by "not a side thread" (a source never is one),
-     * which is both correct and what stops the recursion.
+     * Rule 1 asks which sources are visible through this very scope. Inside
+     * that query the rule is replaced by "not a side thread" (a source never
+     * is one), which is both correct and what stops the recursion.
      */
     private static int $depth = 0;
 
     public function __construct(
-        protected HiddenAuthors $hiddenAuthors
+        protected HiddenAuthors $hiddenAuthors,
+        protected SideThreadSources $sources
     ) {
     }
 
@@ -52,19 +53,36 @@ class ScopeDiscussionVisibility
             return;
         }
 
-        $query->where(function (Builder $query) use ($actor) {
-            $query->whereNull('discussions.side_thread_user_id')
-                ->orWhereIn('discussions.side_thread_source_id', function ($sub) use ($actor) {
-                    $sub->select('discussions.id')->from('discussions');
+        // No side thread anywhere: rule 1 has nothing to hide.
+        if (! $this->sources->for($actor)['any']) {
+            return;
+        }
 
-                    self::$depth++;
+        // Which of those sources the actor can see, resolved once per request
+        // with one small query. Nesting the full "visible discussions" query
+        // in here instead cost every request ~5 ms of PHP (all visibility
+        // scopes rebuilt inside every discussion query), for <1 ms of SQL.
+        $visibleSources = $this->sources->visibleTo($actor, function (array $ids) use ($actor) {
+            self::$depth++;
 
-                    try {
-                        Discussion::query()->setQuery($sub)->whereVisibleTo($actor);
-                    } finally {
-                        self::$depth--;
-                    }
-                });
+            try {
+                return Discussion::query()
+                    ->whereIn('discussions.id', $ids)
+                    ->whereVisibleTo($actor)
+                    ->pluck('discussions.id')
+                    ->map(fn ($id) => (int) $id)
+                    ->all();
+            } finally {
+                self::$depth--;
+            }
+        });
+
+        $query->where(function (Builder $query) use ($actor, $visibleSources) {
+            $query->whereNull('discussions.side_thread_user_id');
+
+            if ($visibleSources) {
+                $query->orWhereIn('discussions.side_thread_source_id', $visibleSources);
+            }
 
             // A side thread whose source is gone (deleted outside Flarum):
             // staff only, until someone deletes or re-homes it.
