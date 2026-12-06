@@ -27,6 +27,7 @@ ekumanov-side-threads:
       tag_help: Side threads are filed under this tag, and only this one. Make it a hidden tag to keep them off All Discussions. Nothing is moved while no tag is chosen.
       tag_none: (none, extension inactive)
       tag_hidden_suffix: (hidden)
+      tag_loading: Loading tags…
       public_badge_label: Show the badge to everyone
       public_badge_help: Off, only staff who can set side-thread mode (and the member himself) see that a member's replies go to side threads.
       tag_new_discussions_label: Also file their new discussions under the side thread tag
