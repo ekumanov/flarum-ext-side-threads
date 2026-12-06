@@ -69,6 +69,32 @@ class RoutingTest extends SideThreadsTestCase
         $this->assertSame(1, (int) $this->database()->table('discussions')->where('id', 1)->value('comment_count'));
     }
 
+    public function test_the_marker_moves_below_new_replies_in_the_source(): void
+    {
+        $this->makeSideThread();
+        $marker = fn () => $this->database()->table('posts')->where('discussion_id', 1)->where('type', 'sideThreadStarted')->get();
+
+        $this->assertSame(2, (int) $marker()[0]->number);
+
+        // Bob posts in the source, then pash replies again: the marker moves
+        // below Bob's post, and is still the only one.
+        $this->assertSame(201, $this->reply(self::BOB, 1, 'Meanwhile')->getStatusCode());
+        $this->assertSame(201, $this->reply(self::PASH, 1, 'Again')->getStatusCode());
+
+        $this->assertCount(1, $marker());
+        $this->assertSame(4, (int) $marker()[0]->number);
+        $this->assertSame(2, (int) $this->database()->table('discussions')->where('id', 1)->value('comment_count'));
+    }
+
+    public function test_others_answering_inside_the_side_thread_do_not_move_the_marker(): void
+    {
+        $thread = $this->makeSideThread();
+        $this->assertSame(201, $this->reply(self::BOB, 1, 'Meanwhile')->getStatusCode());
+        $this->assertSame(201, $this->reply(self::MOD, $thread->id, 'Inside the side thread')->getStatusCode());
+
+        $this->assertSame(2, (int) $this->database()->table('posts')->where('discussion_id', 1)->where('type', 'sideThreadStarted')->value('number'));
+    }
+
     public function test_others_reply_in_the_side_thread_and_the_source_stays_quiet(): void
     {
         $thread = $this->makeSideThread();

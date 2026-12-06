@@ -1,1 +1,33 @@
-ekumanov-side-threads: {}
+ekumanov-side-threads:
+  forum:
+    post_stream:
+      side_thread_started_text: "{username} continued in a {link}"
+      side_thread_link: side thread
+    badge:
+      side_thread: Side thread
+      side_threaded: Replies go to side threads
+    hero:
+      side_thread_of: "Side thread of: {source}"
+      side_thread_orphan: Side thread of a discussion that no longer exists
+    composer:
+      notice: Your replies in this discussion go to your side thread.
+    user_controls:
+      enable_button: Move replies to side threads
+      disable_button: Stop moving replies to side threads
+      enable_help: Their replies will go to a side thread of each discussion, and members who ignore them stop seeing them altogether.
+      disable_help: Their replies will appear in discussions again. Existing side threads stay.
+      enable_confirm: "Move {username}'s replies to side threads from now on?"
+      disable_confirm: "Let {username}'s replies appear in discussions again? Existing side threads stay as they are."
+
+  admin:
+    permission:
+      edit_mode: Move members' replies to side threads
+    settings:
+      tag_label: Side thread tag
+      tag_help: Side threads are filed under this tag, and only this one. Make it a hidden tag to keep them off All Discussions. Nothing is moved while no tag is chosen.
+      tag_none: (none, extension inactive)
+      tag_hidden_suffix: (hidden)
+      public_badge_label: Show the badge to everyone
+      public_badge_help: Off, only staff who can set side-thread mode (and the member himself) see that a member's replies go to side threads.
+      tag_new_discussions_label: Also file their new discussions under the side thread tag
+      tag_new_discussions_help: Members who ignore them never see their discussions either way. This decides whether everyone else meets them on All Discussions.

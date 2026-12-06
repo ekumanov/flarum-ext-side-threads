@@ -1,1 +1,25 @@
+.Badge--sideThread,
+.Badge--sideThreaded {
+  background-color: #5b6b7f;
+}
 
+// Under the title in the discussion hero, which takes the tag's colour: inherit
+// the hero's own text colour so it stays readable on any tag colour.
+.SideThreadHero {
+  margin-top: 6px;
+  font-size: 14px;
+  color: inherit;
+  opacity: 0.85;
+
+  a {
+    color: inherit;
+    font-weight: 600;
+    text-decoration: underline;
+  }
+}
+
+.SideThreadComposerNotice {
+  font-size: 13px;
+  color: var(--muted-color);
+  margin-top: 2px;
+}
