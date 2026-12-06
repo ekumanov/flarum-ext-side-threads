@@ -14,7 +14,9 @@ use Flarum\Discussion\Discussion;
 use Flarum\Settings\SettingsRepositoryInterface;
 use Flarum\Tags\Tag;
 use Flarum\User\User;
+use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\UniqueConstraintViolationException;
+use WeakMap;
 
 /**
  * Where a side-threaded member's replies go, and the side threads themselves.
@@ -25,12 +27,23 @@ class SideThreads
     public const SETTING_TAG_NEW_DISCUSSIONS = 'ekumanov-side-threads.tag_new_discussions';
     public const SETTING_PUBLIC_BADGE = 'ekumanov-side-threads.public_badge';
     public const PERMISSION = 'ekumanov-side-threads.edit-mode';
+    public const FLAGS_TABLE = 'side_thread_flags';
 
     private ?Tag $tag = null;
     private bool $tagResolved = false;
 
+    /**
+     * Per-discussion flags, memoized on the model instance: one request asks
+     * several times (reply permission, routing, serialization). Keyed by the
+     * instance, so a long-running queue worker never reads a stale list.
+     *
+     * @var WeakMap<Discussion, int[]>|null
+     */
+    private static ?WeakMap $flagged = null;
+
     public function __construct(
-        protected SettingsRepositoryInterface $settings
+        protected SettingsRepositoryInterface $settings,
+        protected ConnectionInterface $db
     ) {
     }
 
@@ -60,20 +73,95 @@ class SideThreads
     }
 
     /**
-     * Whether a reply by $actor to $discussion belongs in a side thread.
+     * Ids of the members flagged in this discussion only.
+     *
+     * @return int[]
+     */
+    public function flaggedUserIds(Discussion $discussion): array
+    {
+        self::$flagged ??= new WeakMap();
+
+        if (! $discussion->exists) {
+            return [];
+        }
+
+        return self::$flagged[$discussion] ??= $this->db->table(self::FLAGS_TABLE)
+            ->where('discussion_id', $discussion->id)
+            ->orderBy('flagged_at')
+            ->pluck('user_id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+    }
+
+    public function isFlaggedIn(Discussion $discussion, ?User $user): bool
+    {
+        return $user !== null && $user->exists
+            && in_array((int) $user->id, $this->flaggedUserIds($discussion), true);
+    }
+
+    /**
+     * Whether a per-discussion flag for $member makes sense here. Not where
+     * routing never applies, and not for a member flagged globally (the
+     * per-discussion row would be inert).
+     */
+    public function canBeFlaggedIn(Discussion $discussion, User $member): bool
+    {
+        return $this->takesSideThreads($discussion)
+            && $member->exists
+            && ! self::isSideThreaded($member)
+            && (int) $discussion->user_id !== (int) $member->id;
+    }
+
+    public function flag(Discussion $discussion, User $member, User $by): void
+    {
+        $this->db->table(self::FLAGS_TABLE)->insertOrIgnore([
+            'discussion_id' => $discussion->id,
+            'user_id' => $member->id,
+            'flagged_by' => $by->id,
+            'flagged_at' => Carbon::now(),
+        ]);
+
+        self::$flagged?->offsetUnset($discussion);
+    }
+
+    public function unflag(Discussion $discussion, User $member): void
+    {
+        $this->db->table(self::FLAGS_TABLE)
+            ->where('discussion_id', $discussion->id)
+            ->where('user_id', $member->id)
+            ->delete();
+
+        self::$flagged?->offsetUnset($discussion);
+    }
+
+    /**
+     * Whether a reply by $actor to $discussion belongs in a side thread: he is
+     * flagged globally or in this discussion, and the discussion takes side
+     * threads at all.
      */
     public function routes(User $actor, Discussion $discussion): bool
     {
-        return self::isSideThreaded($actor)
-            && $discussion->exists
+        // Never his own discussions: whoever ignores him can't see them anyway.
+        if (! $actor->exists || (int) $discussion->user_id === (int) $actor->id || ! $this->takesSideThreads($discussion)) {
+            return false;
+        }
+
+        // Global flag first: the flags query runs only for everyone else.
+        return self::isSideThreaded($actor) || $this->isFlaggedIn($discussion, $actor);
+    }
+
+    /**
+     * Whether replies to $discussion can be routed to a side thread at all.
+     */
+    public function takesSideThreads(Discussion $discussion): bool
+    {
+        return $discussion->exists
             // Not a new discussion's own first post.
             && $discussion->first_post_id !== null
             // Not inside a side thread (his own or anyone else's): no nesting.
             && ! self::isSideThread($discussion)
             // Private conversations are between their recipients.
             && ! $discussion->is_private
-            // His own discussions: whoever ignores him can't see them anyway.
-            && (int) $discussion->user_id !== (int) $actor->id
             && $this->tag() !== null;
     }
 

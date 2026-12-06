@@ -111,8 +111,9 @@ class VisibilityTest extends SideThreadsTestCase
         $after = $this->json($this->get('/api/discussions/1', self::PASH))['data']['attributes'];
         $this->assertSame((int) $thread->id, $after['mySideThreadId']);
 
+        // Others get the answer for their own replies (false), never his.
         $others = $this->json($this->get('/api/discussions/1', self::BOB))['data']['attributes'];
-        $this->assertArrayNotHasKey('repliesGoToSideThread', $others);
-        $this->assertArrayNotHasKey('mySideThreadId', $others);
+        $this->assertFalse($others['repliesGoToSideThread']);
+        $this->assertNull($others['mySideThreadId']);
     }
 }

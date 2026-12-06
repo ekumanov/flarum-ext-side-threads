@@ -16,6 +16,12 @@ A moderator puts the member in **side-thread mode**. From then on, each reply he
   - The side thread shows a "Side thread of: …" link back.
 - **He** is told in the reply box that his replies go to his side thread, and he lands there after posting. It's not a shadow ban.
 
+## In one discussion only
+
+A moderator can also send a member's replies to a side thread in **one discussion only**: open the menu on one of the member's posts there and choose **Send X's replies here to a side thread**. His replies everywhere else stay where he writes them. **Let X reply here again** stops it; his side thread and its marker stay.
+
+This only moves his future replies in that discussion. It doesn't hide him from the members who ignore him and shows no badge; both belong to side-thread mode, which also makes per-discussion flags unnecessary (the menu item is hidden while it's on).
+
 ## Details
 
 - **Who sees a side thread:** only people who can see the discussion it came from, so a side thread of a restricted discussion stays restricted. Locking the original discussion also locks its side thread.
@@ -28,7 +34,7 @@ A moderator puts the member in **side-thread mode**. From then on, each reply he
 
 1. `composer require ekumanov/flarum-ext-side-threads` and enable the extension.
 2. Create a tag for side threads, normally hidden, and choose it in the extension settings. Nothing is moved until you do.
-3. Open a member's profile, then the moderation menu, and choose **Move replies to side threads**. Moderators can do this by default (permission: *Move members' replies to side threads*).
+3. Open a member's profile, then the moderation menu, and choose **Move replies to side threads**. Or flag him in one discussion from the menu on his post. Moderators can do both by default (permission: *Move members' replies to side threads*).
 
 ## Commands
 

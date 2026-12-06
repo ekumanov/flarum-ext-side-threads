@@ -9,6 +9,7 @@ import Link from 'flarum/common/components/Link';
 import Icon from 'flarum/common/components/Icon';
 import DiscussionHero from 'flarum/forum/components/DiscussionHero';
 import UserControls from 'flarum/forum/utils/UserControls';
+import PostControls from 'flarum/forum/utils/PostControls';
 import extractText from 'flarum/common/utils/extractText';
 import SideThreadStartedPost from './components/SideThreadStartedPost';
 
@@ -23,6 +24,7 @@ app.initializers.add('ekumanov-side-threads', () => {
   Discussion.prototype.sideThreadSource = Model.hasOne('sideThreadSource');
   Discussion.prototype.repliesGoToSideThread = Model.attribute('repliesGoToSideThread');
   Discussion.prototype.mySideThreadId = Model.attribute('mySideThreadId');
+  Discussion.prototype.sideThreadFlaggedUserIds = Model.attribute('sideThreadFlaggedUserIds');
 
   User.prototype.isSideThreaded = Model.attribute('isSideThreaded');
   User.prototype.canEditSideThreadMode = Model.attribute('canEditSideThreadMode');
@@ -80,6 +82,51 @@ app.initializers.add('ekumanov-side-threads', () => {
         }}
       >
         {t(on ? 'user_controls.disable_button' : 'user_controls.enable_button')}
+      </Button>
+    );
+  });
+
+  // Per-discussion flag, from the post menu on the member's own posts. The
+  // server sends `sideThreadFlaggedUserIds` only to staff who may set it, and
+  // only where flags apply (null on private discussions and side threads, or
+  // with no destination tag); it checks everything again on write.
+  extend(PostControls, 'moderationControls', function (items, post) {
+    const discussion = post.discussion();
+    const flaggedIds = discussion?.sideThreadFlaggedUserIds?.();
+    const user = post.user();
+
+    if (!Array.isArray(flaggedIds) || !user || post.contentType() !== 'comment') return;
+    if (user === app.session.user || user.isSideThreaded()) return;
+    if (discussion.data.relationships?.user?.data?.id === user.id()) return;
+
+    const userId = Number(user.id());
+    const flagged = flaggedIds.includes(userId);
+    const username = user.displayName();
+
+    items.add(
+      'sideThreadFlag',
+      <Button
+        icon="fas fa-code-branch"
+        onclick={() => {
+          if (!confirm(extractText(t(flagged ? 'post_controls.unflag_confirm' : 'post_controls.flag_confirm', { username })))) return;
+
+          app
+            .request({
+              method: 'POST',
+              url: `${app.forum.attribute('apiUrl')}/discussions/${discussion.id()}/side-thread-flags`,
+              body: { userId, flagged: !flagged },
+            })
+            .then((response) => {
+              discussion.pushAttributes({ sideThreadFlaggedUserIds: response.meta.sideThreadFlaggedUserIds });
+              // Posts redraw only when their post or author is fresher
+              // (SubtreeRetainer): refresh the author so every one of his
+              // posts here shows the flipped menu item.
+              user.freshness = new Date();
+              m.redraw();
+            });
+        }}
+      >
+        {t(flagged ? 'post_controls.unflag_button' : 'post_controls.flag_button', { username })}
       </Button>
     );
   });

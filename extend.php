@@ -13,6 +13,7 @@ use Ekumanov\SideThreads\Access\ScopeDiscussionVisibility;
 use Ekumanov\SideThreads\Access\ScopePostVisibility;
 use Ekumanov\SideThreads\Api\DiscussionResourceFields;
 use Ekumanov\SideThreads\Api\RouteReplyToSideThread;
+use Ekumanov\SideThreads\Api\SideThreadFlagEndpoint;
 use Ekumanov\SideThreads\Api\UserResourceFields;
 use Ekumanov\SideThreads\Console\PurgeMarkersCommand;
 use Ekumanov\SideThreads\Console\SweepCommand;
@@ -59,6 +60,7 @@ return [
 
     (new Extend\ApiResource(Resource\DiscussionResource::class))
         ->fields(DiscussionResourceFields::class)
+        ->endpoints(fn () => [SideThreadFlagEndpoint::make()])
         ->endpoint(Endpoint\Show::class, fn (Endpoint\Show $endpoint) => $endpoint->addDefaultInclude(['sideThreadSource']))
         ->endpoint(Endpoint\Create::class, fn (Endpoint\Create $endpoint) => $endpoint->after(
             fn ($context, $model) => resolve(TagNewDiscussions::class)($context, $model)

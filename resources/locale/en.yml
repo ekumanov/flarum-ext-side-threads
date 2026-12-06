@@ -18,6 +18,11 @@ ekumanov-side-threads:
       disable_help: Their replies will appear in discussions again. Existing side threads stay.
       enable_confirm: "Move {username}'s replies to side threads from now on?"
       disable_confirm: "Let {username}'s replies appear in discussions again? Existing side threads stay as they are."
+    post_controls:
+      flag_button: "Send {username}'s replies here to a side thread"
+      unflag_button: "Let {username} reply here again"
+      flag_confirm: "From now on, {username}'s replies in this discussion go to a side thread of it. Everywhere else they reply as usual. Continue?"
+      unflag_confirm: "Let {username}'s replies appear in this discussion again? Their side thread and its link stay as they are."
 
   admin:
     permission:
