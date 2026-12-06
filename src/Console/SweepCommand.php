@@ -18,6 +18,10 @@ use Flarum\Discussion\Discussion;
  * a later check rejects that reply (anti-spam, say), the empty side thread
  * stays behind, invisible (no first post) and reused by the next reply. Ones
  * nobody reused within a day are removed.
+ *
+ * Their Deleted events are deliberately not dispatched: an empty side thread
+ * was never announced as started, so no tag ever counted it, and counting it
+ * off now would push the destination tag's discussion_count below the truth.
  */
 class SweepCommand extends AbstractCommand
 {

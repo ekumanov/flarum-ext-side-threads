@@ -25,7 +25,6 @@ use Ekumanov\SideThreads\SideThreads;
 use Flarum\Api\Endpoint;
 use Flarum\Api\Resource;
 use Flarum\Discussion\Discussion;
-use Flarum\Discussion\Event as DiscussionEvent;
 use Flarum\Extend;
 use Flarum\Post\Event\Posted;
 use Flarum\Post\Post;
@@ -82,7 +81,7 @@ return [
 
     (new Extend\Event())
         ->listen(Posted::class, CompleteSideThread::class)
-        ->listen(DiscussionEvent\Deleted::class, DeleteSideThreadsWithSource::class)
+        ->subscribe(DeleteSideThreadsWithSource::class)
         ->listen(IgnoreEvent\Ignoring::class, fn () => HiddenAuthors::flush())
         ->listen(IgnoreEvent\Unignoring::class, fn () => HiddenAuthors::flush()),
 
