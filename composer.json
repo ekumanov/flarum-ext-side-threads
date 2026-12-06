@@ -1,0 +1,60 @@
+{
+    "name": "ekumanov/flarum-ext-side-threads",
+    "description": "Moves a member's replies into side threads, so the members who ignore them see the forum as if they weren't there.",
+    "keywords": ["flarum", "extension", "moderation", "ignore", "side threads"],
+    "type": "flarum-extension",
+    "license": "MIT",
+    "require": {
+        "php": "^8.3",
+        "flarum/core": "^2.0",
+        "flarum/tags": "^2.0",
+        "fof/ignore-users": "^2.0"
+    },
+    "require-dev": {
+        "flarum/testing": "^2.0",
+        "flarum/approval": "^2.0",
+        "flarum/lock": "^2.0",
+        "flarum/mentions": "^2.0"
+    },
+    "authors": [
+        {
+            "name": "ekumanov",
+            "email": "ekumanov@users.noreply.github.com"
+        }
+    ],
+    "autoload": {
+        "psr-4": {
+            "Ekumanov\\SideThreads\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Ekumanov\\SideThreads\\Tests\\": "tests/"
+        }
+    },
+    "scripts": {
+        "test": "@test:integration",
+        "test:integration": "phpunit -c tests/phpunit.integration.xml",
+        "test:setup": "@php tests/integration/setup.php"
+    },
+    "extra": {
+        "flarum-extension": {
+            "title": "Side Threads",
+            "category": "moderation",
+            "icon": {
+                "name": "fas fa-code-branch",
+                "backgroundColor": "#5B6B7F",
+                "color": "#fff"
+            },
+            "optional-dependencies": [
+                "flarum-approval",
+                "flarum-lock"
+            ]
+        }
+    },
+    "config": {
+        "sort-packages": true
+    },
+    "minimum-stability": "beta",
+    "prefer-stable": true
+}
