@@ -15,6 +15,8 @@ use Flarum\Discussion\Discussion;
 use Flarum\Discussion\Event\Started;
 use Flarum\Post\Event\Posted;
 use Illuminate\Contracts\Events\Dispatcher;
+use Psr\Log\LoggerInterface;
+use Throwable;
 
 /**
  * After the member's reply lands in his side thread.
@@ -32,7 +34,8 @@ use Illuminate\Contracts\Events\Dispatcher;
 class CompleteSideThread
 {
     public function __construct(
-        protected Dispatcher $events
+        protected Dispatcher $events,
+        protected LoggerInterface $logger
     ) {
     }
 
@@ -58,14 +61,25 @@ class CompleteSideThread
 
         $source = $thread->side_thread_source_id ? Discussion::query()->find($thread->side_thread_source_id) : null;
 
-        if ($source) {
+        if (! $source) {
+            return;
+        }
+
+        // The reply is already saved. A failure here must not turn it into an
+        // error response, which would only invite him to post it again.
+        try {
             $this->placeMarker($source, $thread);
+        } catch (Throwable $e) {
+            $this->logger->error('[side-threads] could not place the marker in discussion '.$source->id.': '.$e->getMessage(), ['exception' => $e]);
         }
     }
 
     private function placeMarker(Discussion $source, Discussion $thread): void
     {
+        // Post subclasses share the posts table with no type scope of their
+        // own: without the type condition this would match his comments too.
         $markers = SideThreadStartedPost::query()
+            ->where('type', SideThreadStartedPost::$type)
             ->where('discussion_id', $source->id)
             ->where('user_id', $thread->side_thread_user_id)
             ->get()

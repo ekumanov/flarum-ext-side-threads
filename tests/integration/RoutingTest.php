@@ -86,6 +86,20 @@ class RoutingTest extends SideThreadsTestCase
         $this->assertSame(2, (int) $this->database()->table('discussions')->where('id', 1)->value('comment_count'));
     }
 
+    public function test_his_earlier_posts_in_the_source_are_left_alone(): void
+    {
+        // Discussion 5 already has a reply of his from before (post 6).
+        $response = $this->reply(self::PASH, 5, 'New reply');
+        $this->assertSame(201, $response->getStatusCode(), (string) $response->getBody());
+
+        $this->assertSame(201, $this->reply(self::BOB, 5, 'Meanwhile')->getStatusCode());
+        $this->assertSame(201, $this->reply(self::PASH, 5, 'Again')->getStatusCode());
+
+        $this->assertNotNull($this->database()->table('posts')->find(6), 'his old comment survives');
+        $this->assertSame('comment', $this->database()->table('posts')->where('id', 6)->value('type'));
+        $this->assertSame(1, $this->database()->table('posts')->where('discussion_id', 5)->where('type', 'sideThreadStarted')->count());
+    }
+
     public function test_others_answering_inside_the_side_thread_do_not_move_the_marker(): void
     {
         $thread = $this->makeSideThread();
