@@ -55,30 +55,41 @@ app.initializers.add('ekumanov-side-threads', () => {
     const overview = this.attrs.discussion.sideThreadOverview?.();
     if (!overview || (!overview.threads.length && !overview.flagged.length)) return;
 
+    // One chip per member, wrapping: a sentence with commas breaks badly
+    // on a phone. A chip with a side thread links to it (a big tap target).
     const flaggedIds = overview.flagged.map((member) => member.id);
-    const parts = overview.threads.map((thread) => (
-      <span className="SideThreadOverview-item">
-        <Link href={app.route('discussion', { id: thread.id })}>{thread.name}</Link>{' '}
-        {t('overview.thread_detail', { count: thread.comments })}
-        {thread.global ? <> · {t('overview.everywhere')}</> : flaggedIds.includes(thread.userId) ? <> · {t('overview.replies_go_there')}</> : null}
-      </span>
-    ));
+    const chips = overview.threads.map((thread) => {
+      const state = thread.global ? 'everywhere' : flaggedIds.includes(thread.userId) ? 'replies_go_there' : null;
+
+      return (
+        <Link
+          className="SideThreadOverview-chip"
+          href={app.route('discussion', { id: thread.id })}
+          title={extractText(t(state ? `overview.${state}_help` : 'overview.thread_help', { username: thread.name }))}
+        >
+          <strong>{thread.name}</strong> · {t('overview.thread_detail', { count: thread.comments })}
+          {state ? <> · {t(`overview.${state}`)}</> : null}
+        </Link>
+      );
+    });
 
     overview.flagged
       .filter((member) => !overview.threads.some((thread) => thread.userId === member.id))
       .forEach((member) =>
-        parts.push(
-          <span className="SideThreadOverview-item">
-            <strong>{member.name}</strong> {t('overview.waiting')}
+        chips.push(
+          <span className="SideThreadOverview-chip" title={extractText(t('overview.waiting_help', { username: member.name }))}>
+            <strong>{member.name}</strong> · {t('overview.waiting')}
           </span>
         )
       );
 
     items.add(
       'sideThreadOverview',
-      <div className="SideThreadHero SideThreadOverview">
-        <Icon name="fas fa-code-branch" /> {t('overview.label')}{' '}
-        {parts.map((part, i) => [i ? ', ' : null, part])}
+      <div className="SideThreadOverview">
+        <span className="SideThreadOverview-label">
+          <Icon name="fas fa-code-branch" /> {t('overview.label')}
+        </span>
+        {chips}
       </div>,
       -10
     );

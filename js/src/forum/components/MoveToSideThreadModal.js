@@ -93,7 +93,7 @@ export default class MoveToSideThreadModal extends FormModal {
           <div className="Form-group">
             <label>{t('target_label')}</label>
             {this.options.map((option) => (
-              <label className="checkbox MoveToSideThreadModal-option">
+              <label className={'MoveToSideThreadModal-option' + (this.target() === option.value ? ' MoveToSideThreadModal-option--selected' : '')}>
                 <input
                   type="radio"
                   name="sideThreadTarget"
@@ -103,7 +103,7 @@ export default class MoveToSideThreadModal extends FormModal {
                     this.flag(option.value === 'new');
                   }}
                 />
-                {option.label}
+                <span>{option.label}</span>
               </label>
             ))}
           </div>

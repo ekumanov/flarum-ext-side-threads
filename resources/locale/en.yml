@@ -37,11 +37,15 @@ ekumanov-side-threads:
       submit: Move
       moved: "{count, plural, one {Moved the post to a side thread.} other {Moved # posts to a side thread.}}"
     overview:
-      label: "Side threads:"
-      thread_detail: "({count, plural, one {# post} other {# posts}})"
-      replies_go_there: new replies go there
-      everywhere: replies go to side threads everywhere
-      waiting: (replies go to a side thread, none started yet)
+      label: Side threads
+      thread_detail: "{count, plural, one {# post} other {# posts}}"
+      thread_help: "{username}'s side thread. Their replies here stay in the discussion."
+      replies_go_there: replies go there
+      replies_go_there_help: "{username}'s new replies in this discussion go to their side thread."
+      everywhere: everywhere
+      everywhere_help: "{username}'s replies go to side threads in every discussion."
+      waiting: no posts yet
+      waiting_help: "{username}'s next reply here starts their side thread."
     notifications:
       post_moved_text: "{count, plural, one {Your post in {source} was moved to a side thread} other {# of your posts in {source} were moved to a side thread}}"
     settings:
