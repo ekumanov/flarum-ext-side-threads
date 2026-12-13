@@ -12,6 +12,7 @@ use Ekumanov\SideThreads\Access\HiddenAuthors;
 use Ekumanov\SideThreads\Access\ScopeDiscussionVisibility;
 use Ekumanov\SideThreads\Access\ScopePostVisibility;
 use Ekumanov\SideThreads\Api\DiscussionResourceFields;
+use Ekumanov\SideThreads\Api\MoveToSideThreadEndpoint;
 use Ekumanov\SideThreads\Api\RouteReplyToSideThread;
 use Ekumanov\SideThreads\Api\SideThreadFlagEndpoint;
 use Ekumanov\SideThreads\Api\UserResourceFields;
@@ -20,9 +21,14 @@ use Ekumanov\SideThreads\Console\SweepCommand;
 use Ekumanov\SideThreads\Listener\CompleteSideThread;
 use Ekumanov\SideThreads\Listener\DeleteSideThreadsWithSource;
 use Ekumanov\SideThreads\Api\TagNewDiscussions;
+use Ekumanov\SideThreads\Formatter\RefreshPostMentionNumbers;
 use Ekumanov\SideThreads\Notification\DropForIgnorers;
+use Ekumanov\SideThreads\Notification\PostMovedToSideThreadBlueprint;
 use Ekumanov\SideThreads\Post\SideThreadStartedPost;
+use Ekumanov\SideThreads\SideThreadMover;
 use Ekumanov\SideThreads\SideThreads;
+use Flarum\Api\Context;
+use Flarum\Api\Schema;
 use Flarum\Api\Endpoint;
 use Flarum\Api\Resource;
 use Flarum\Discussion\Discussion;
@@ -56,7 +62,14 @@ return [
         ->type(SideThreadStartedPost::class),
 
     (new Extend\ApiResource(Resource\PostResource::class))
-        ->field('discussion', RouteReplyToSideThread::class),
+        ->field('discussion', RouteReplyToSideThread::class)
+        ->fields(fn () => [
+            // For moderators: this post was moved here and can go back.
+            Schema\Boolean::make('canMoveBackFromSideThread')
+                ->visible(fn (Post $post, Context $context) => $context->getActor()->hasPermission(SideThreads::PERMISSION))
+                ->get(fn (Post $post) => resolve(SideThreadMover::class)->wasMoved($post)),
+        ])
+        ->endpoints(fn () => [MoveToSideThreadEndpoint::move(), MoveToSideThreadEndpoint::moveBack()]),
 
     (new Extend\ApiResource(Resource\DiscussionResource::class))
         ->fields(DiscussionResourceFields::class)
@@ -79,7 +92,13 @@ return [
         ->modelPolicy(Discussion::class, DiscussionPolicy::class),
 
     (new Extend\Notification())
+        ->type(PostMovedToSideThreadBlueprint::class, ['alert'])
         ->beforeSending(DropForIgnorers::class),
+
+    (new Extend\Conditional())
+        ->whenExtensionEnabled('flarum-mentions', fn () => [
+            (new Extend\Formatter())->render(RefreshPostMentionNumbers::class),
+        ]),
 
     (new Extend\Event())
         ->listen(Posted::class, CompleteSideThread::class)

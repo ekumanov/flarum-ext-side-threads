@@ -94,6 +94,53 @@ class SideThreads
             ->all();
     }
 
+    /**
+     * For moderators: who is side-threaded in this discussion and which side
+     * threads it has. Null where side threads don't apply.
+     *
+     * @return array{flagged: list<array{id: int, name: string}>, threads: list<array{id: int, userId: int, name: string, global: bool, comments: int}>}|null
+     */
+    public function overview(Discussion $discussion): ?array
+    {
+        if (! $this->takesSideThreads($discussion)) {
+            return null;
+        }
+
+        $flaggedIds = $this->flaggedUserIds($discussion);
+        $threads = Discussion::query()
+            ->where('side_thread_source_id', $discussion->id)
+            ->whereNotNull('first_post_id')
+            ->orderBy('created_at')
+            ->get(['id', 'side_thread_user_id']);
+
+        // All comments, hidden ones too: comment_count leaves those out, and
+        // a moderator moving a hidden post would see "0 posts".
+        $counts = $threads->isEmpty() ? collect() : $this->db->table('posts')
+            ->whereIn('discussion_id', $threads->pluck('id'))
+            ->where('type', 'comment')
+            ->groupBy('discussion_id')
+            ->selectRaw('discussion_id, COUNT(*) as n')
+            ->pluck('n', 'discussion_id');
+
+        $users = User::query()
+            ->whereIn('id', array_merge($flaggedIds, $threads->pluck('side_thread_user_id')->all()))
+            ->get()
+            ->keyBy('id');
+
+        $name = fn (int $id) => $users->get($id)?->display_name ?? '';
+
+        return [
+            'flagged' => array_values(array_map(fn (int $id) => ['id' => $id, 'name' => $name($id)], array_filter($flaggedIds, fn (int $id) => $users->has($id)))),
+            'threads' => $threads->map(fn (Discussion $thread) => [
+                'id' => (int) $thread->id,
+                'userId' => (int) $thread->side_thread_user_id,
+                'name' => $name((int) $thread->side_thread_user_id),
+                'global' => self::isSideThreaded($users->get($thread->side_thread_user_id)),
+                'comments' => (int) ($counts[$thread->id] ?? 0),
+            ])->values()->all(),
+        ];
+    }
+
     public function isFlaggedIn(Discussion $discussion, ?User $user): bool
     {
         return $user !== null && $user->exists

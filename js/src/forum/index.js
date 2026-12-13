@@ -3,6 +3,7 @@ import { extend, override } from 'flarum/common/extend';
 import Model from 'flarum/common/Model';
 import Discussion from 'flarum/common/models/Discussion';
 import User from 'flarum/common/models/User';
+import Post from 'flarum/common/models/Post';
 import Badge from 'flarum/common/components/Badge';
 import Button from 'flarum/common/components/Button';
 import Link from 'flarum/common/components/Link';
@@ -12,6 +13,8 @@ import UserControls from 'flarum/forum/utils/UserControls';
 import PostControls from 'flarum/forum/utils/PostControls';
 import extractText from 'flarum/common/utils/extractText';
 import SideThreadStartedPost from './components/SideThreadStartedPost';
+import MoveToSideThreadModal from './components/MoveToSideThreadModal';
+import PostMovedToSideThreadNotification from './components/PostMovedToSideThreadNotification';
 
 export { default as SideThreadStartedPost } from './components/SideThreadStartedPost';
 
@@ -19,12 +22,14 @@ const t = (key, params) => app.translator.trans(`ekumanov-side-threads.forum.${k
 
 app.initializers.add('ekumanov-side-threads', () => {
   app.postComponents.sideThreadStarted = SideThreadStartedPost;
+  app.notificationComponents.postMovedToSideThread = PostMovedToSideThreadNotification;
 
   Discussion.prototype.isSideThread = Model.attribute('isSideThread');
   Discussion.prototype.sideThreadSource = Model.hasOne('sideThreadSource');
   Discussion.prototype.repliesGoToSideThread = Model.attribute('repliesGoToSideThread');
   Discussion.prototype.mySideThreadId = Model.attribute('mySideThreadId');
-  Discussion.prototype.sideThreadFlaggedUserIds = Model.attribute('sideThreadFlaggedUserIds');
+  Discussion.prototype.sideThreadOverview = Model.attribute('sideThreadOverview');
+  Post.prototype.canMoveBackFromSideThread = Model.attribute('canMoveBackFromSideThread');
 
   User.prototype.isSideThreaded = Model.attribute('isSideThreaded');
   User.prototype.canEditSideThreadMode = Model.attribute('canEditSideThreadMode');
@@ -42,6 +47,41 @@ app.initializers.add('ekumanov-side-threads', () => {
     if (this.isSideThreaded()) {
       items.add('sideThreaded', <Badge type="sideThreaded" icon="fas fa-code-branch" label={extractText(t('badge.side_threaded'))} />, 5);
     }
+  });
+
+  // For moderators, under the title: who is side-threaded here and where the
+  // side threads are. The server sends the overview only to them.
+  extend(DiscussionHero.prototype, 'items', function (items) {
+    const overview = this.attrs.discussion.sideThreadOverview?.();
+    if (!overview || (!overview.threads.length && !overview.flagged.length)) return;
+
+    const flaggedIds = overview.flagged.map((member) => member.id);
+    const parts = overview.threads.map((thread) => (
+      <span className="SideThreadOverview-item">
+        <Link href={app.route('discussion', { id: thread.id })}>{thread.name}</Link>{' '}
+        {t('overview.thread_detail', { count: thread.comments })}
+        {thread.global ? <> · {t('overview.everywhere')}</> : flaggedIds.includes(thread.userId) ? <> · {t('overview.replies_go_there')}</> : null}
+      </span>
+    ));
+
+    overview.flagged
+      .filter((member) => !overview.threads.some((thread) => thread.userId === member.id))
+      .forEach((member) =>
+        parts.push(
+          <span className="SideThreadOverview-item">
+            <strong>{member.name}</strong> {t('overview.waiting')}
+          </span>
+        )
+      );
+
+    items.add(
+      'sideThreadOverview',
+      <div className="SideThreadHero SideThreadOverview">
+        <Icon name="fas fa-code-branch" /> {t('overview.label')}{' '}
+        {parts.map((part, i) => [i ? ', ' : null, part])}
+      </div>,
+      -10
+    );
   });
 
   // "Side thread of: <source>" under the side thread's title.
@@ -86,49 +126,111 @@ app.initializers.add('ekumanov-side-threads', () => {
     );
   });
 
-  // Per-discussion flag, from the post menu on the member's own posts. The
-  // server sends `sideThreadFlaggedUserIds` only to staff who may set it, and
-  // only where flags apply (null on private discussions and side threads, or
-  // with no destination tag); it checks everything again on write.
+  // Moderators' post menu: move a post into a side thread of its discussion,
+  // move a moved post back, and stop sending a member's replies here to his
+  // side thread. The server sends the overview and canMoveBackFromSideThread
+  // only to staff who may do this, and checks everything again on write.
   extend(PostControls, 'moderationControls', function (items, post) {
+    if (post.contentType() !== 'comment') return;
+
     const discussion = post.discussion();
-    const flaggedIds = discussion?.sideThreadFlaggedUserIds?.();
+    if (!discussion) return;
+
+    const reloadStream = (number) => {
+      // Fetch the discussion again (its post ids changed) and reload the
+      // stream around where the post was.
+      app.store.find('discussions', discussion.id()).then(() => {
+        const stream = app.current.get('stream');
+        if (stream) stream.goToNumber(number, true);
+        m.redraw();
+      });
+    };
+
+    if (post.canMoveBackFromSideThread?.()) {
+      items.add(
+        'sideThreadMoveBack',
+        <Button
+          icon="fas fa-undo"
+          onclick={() => {
+            if (!confirm(extractText(t('post_controls.move_back_confirm')))) return;
+
+            app
+              .request({
+                method: 'DELETE',
+                url: `${app.forum.attribute('apiUrl')}/posts/${post.id()}/side-thread`,
+              })
+              .then((response) => {
+                const { discussionId, number } = response.meta;
+                m.route.set(app.route('discussion.near', { id: discussionId, near: number }));
+              });
+          }}
+        >
+          {t('post_controls.move_back_button')}
+        </Button>
+      );
+    }
+
+    const overview = discussion.sideThreadOverview?.();
+    if (!overview) return;
+
     const user = post.user();
+    const isFirstPost = discussion.data.relationships?.firstPost?.data?.id === post.id();
+    const discussionAuthorId = discussion.data.relationships?.user?.data?.id;
+    const userId = user ? Number(user.id()) : null;
+    const hasOwnThread = overview.threads.some((thread) => thread.userId === userId);
+    const canStart = user && user.id() !== discussionAuthorId;
 
-    if (!Array.isArray(flaggedIds) || !user || post.contentType() !== 'comment') return;
-    if (user === app.session.user || user.isSideThreaded()) return;
-    if (discussion.data.relationships?.user?.data?.id === user.id()) return;
-
-    const userId = Number(user.id());
-    const flagged = flaggedIds.includes(userId);
-    const username = user.displayName();
-
-    items.add(
-      'sideThreadFlag',
-      <Button
-        icon="fas fa-code-branch"
-        onclick={() => {
-          if (!confirm(extractText(t(flagged ? 'post_controls.unflag_confirm' : 'post_controls.flag_confirm', { username })))) return;
-
-          app
-            .request({
-              method: 'POST',
-              url: `${app.forum.attribute('apiUrl')}/discussions/${discussion.id()}/side-thread-flags`,
-              body: { userId, flagged: !flagged },
+    if (!isFirstPost && (overview.threads.length || canStart)) {
+      items.add(
+        'sideThreadMove',
+        <Button
+          icon="fas fa-code-branch"
+          onclick={() =>
+            app.modal.show(MoveToSideThreadModal, {
+              post,
+              discussion,
+              onmoved: (meta) => {
+                app.alerts.show({ type: 'success' }, t('move_modal.moved', { count: meta.movedPostIds.length }));
+                reloadStream(post.number());
+              },
             })
-            .then((response) => {
-              discussion.pushAttributes({ sideThreadFlaggedUserIds: response.meta.sideThreadFlaggedUserIds });
-              // Posts redraw only when their post or author is fresher
-              // (SubtreeRetainer): refresh the author so every one of his
-              // posts here shows the flipped menu item.
-              user.freshness = new Date();
-              m.redraw();
-            });
-        }}
-      >
-        {t(flagged ? 'post_controls.unflag_button' : 'post_controls.flag_button', { username })}
-      </Button>
-    );
+          }
+        >
+          {t(hasOwnThread || !canStart ? 'post_controls.move_button' : 'post_controls.start_button')}
+        </Button>
+      );
+    }
+
+    if (user && overview.flagged.some((member) => member.id === userId)) {
+      const username = user.displayName();
+
+      items.add(
+        'sideThreadUnflag',
+        <Button
+          icon="fas fa-reply"
+          onclick={() => {
+            if (!confirm(extractText(t('post_controls.unflag_confirm', { username })))) return;
+
+            app
+              .request({
+                method: 'POST',
+                url: `${app.forum.attribute('apiUrl')}/discussions/${discussion.id()}/side-thread-flags`,
+                body: { userId, flagged: false },
+              })
+              .then((response) => {
+                discussion.pushAttributes({ sideThreadOverview: response.meta.sideThreadOverview });
+                // Posts redraw only when their post or author is fresher
+                // (SubtreeRetainer): refresh the author so every one of his
+                // posts here drops the menu item.
+                user.freshness = new Date();
+                m.redraw();
+              });
+          }}
+        >
+          {t('post_controls.unflag_button', { username })}
+        </Button>
+      );
+    }
   });
 
   // flarum/realtime (optional, not a dependency) announces "X is typing…" by
@@ -179,6 +281,19 @@ app.initializers.add('ekumanov-side-threads', () => {
   // view extender, whichever order the initializers ran in.
   extend('flarum/forum/components/PostStream', 'oncreate', guardTypingTrigger);
   extend('flarum/forum/components/PostStream', 'onupdate', guardTypingTrigger);
+
+  // The notification preferences grid lives on the lazily loaded settings page.
+  flarum.reg.onLoad('core', 'forum/components/NotificationGrid', (module) => {
+    const NotificationGrid = module?.default ?? module;
+
+    extend(NotificationGrid.prototype, 'notificationTypes', function (items) {
+      items.add('postMovedToSideThread', {
+        name: 'postMovedToSideThread',
+        icon: 'fas fa-code-branch',
+        label: t('settings.notify_post_moved_label'),
+      });
+    });
+  });
 
   // ReplyComposer is a lazy chunk in Flarum 2: a top-level import would pull
   // it into this bundle. Patch it when it arrives.

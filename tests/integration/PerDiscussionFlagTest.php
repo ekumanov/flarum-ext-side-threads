@@ -173,23 +173,23 @@ class PerDiscussionFlagTest extends SideThreadsTestCase
 
         $this->assertTrue($this->discussionAttributes(1, self::ALICE)['repliesGoToSideThread']);
         $this->assertFalse($this->discussionAttributes(5, self::ALICE)['repliesGoToSideThread']);
-        $this->assertArrayNotHasKey('sideThreadFlaggedUserIds', $this->discussionAttributes(1, self::ALICE));
+        $this->assertArrayNotHasKey('sideThreadOverview', $this->discussionAttributes(1, self::ALICE));
 
         // Bob sees false for his own replies, and not who is flagged.
         $bob = $this->discussionAttributes(1, self::BOB);
         $this->assertFalse($bob['repliesGoToSideThread']);
-        $this->assertArrayNotHasKey('sideThreadFlaggedUserIds', $bob);
+        $this->assertArrayNotHasKey('sideThreadOverview', $bob);
 
         // Guests get nothing.
         $guest = $this->json($this->get('/api/discussions/1'))['data']['attributes'];
         $this->assertArrayNotHasKey('repliesGoToSideThread', $guest);
 
         // Moderators see the list; where flags can't apply it is null.
-        $this->assertSame([self::ALICE], $this->discussionAttributes(1, self::MOD)['sideThreadFlaggedUserIds']);
+        $this->assertSame([['id' => self::ALICE, 'name' => 'alice']], $this->discussionAttributes(1, self::MOD)['sideThreadOverview']['flagged']);
         $thread = $this->makeSideThread(self::PASH, 5);
         $inThread = $this->discussionAttributes((int) $thread->id, self::MOD);
-        $this->assertArrayHasKey('sideThreadFlaggedUserIds', $inThread);
-        $this->assertNull($inThread['sideThreadFlaggedUserIds']);
+        $this->assertArrayHasKey('sideThreadOverview', $inThread);
+        $this->assertNull($inThread['sideThreadOverview']);
 
         // Unflagged: the field is still sent, now false, so her browser drops the stale true.
         $this->flag(self::MOD, 1, self::ALICE, false);

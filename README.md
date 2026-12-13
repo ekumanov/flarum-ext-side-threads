@@ -16,11 +16,28 @@ A moderator puts the member in **side-thread mode**. From then on, each reply he
   - The side thread shows a "Side thread of: …" link back.
 - **He** is told in the reply box that his replies go to his side thread, and he lands there after posting. It's not a shadow ban.
 
-## In one discussion only
+## In one discussion only: moving posts
 
-A moderator can also send a member's replies to a side thread in **one discussion only**: open the menu on one of the member's posts there and choose **Send X's replies here to a side thread**. His replies everywhere else stay where he writes them. **Let X reply here again** stops it; his side thread and its marker stay.
+For a member who derails **one discussion**, a moderator works from the menu on his post there:
 
-This only moves his future replies in that discussion. It doesn't hide him from the members who ignore him and shows no badge; both belong to side-thread mode, which also makes per-discussion flags unnecessary (the menu item is hidden while it's on).
+- **Start a side thread…** moves that post into a new side thread for him. The dialog also offers:
+  - **Also send X's future replies here to the side thread**, ticked by default. His replies everywhere else stay where he writes them.
+  - **Also move the replies to this post**: the posts in the discussion that quote or mention it.
+- **Move to a side thread…** on anyone's post (once the discussion has a side thread) moves it into an existing one. Use it to tidy up the answers to him.
+- **Move back to the discussion**, on a moved post inside the side thread, puts it back in exactly the place it came from.
+- **Let X reply here again** stops sending his replies to the side thread. His side thread and its marker stay.
+
+Moderators see a line under the discussion title listing its side threads and who is side-threaded there.
+
+What a move does:
+
+- The discussion keeps a gap where each moved post was, so every other post keeps its number and links. The marker takes the first gap.
+- The side thread is ordered by date (it is renumbered when an older post arrives). Post mentions follow the post.
+- The authors of moved posts are notified (members can turn this off in their notification settings).
+- The first post of a discussion, private discussions and the discussion's own author (as the owner of a new side thread) are left out. So is a post whose author ignores a member in side-thread mode, because the author could no longer see it in his side thread.
+- If the moved post was the last one and the next reply took its number, Move back puts it at the end.
+
+Per-discussion side threads don't hide him from the members who ignore him and show no badge; both belong to side-thread mode.
 
 ## Details
 
@@ -34,7 +51,8 @@ This only moves his future replies in that discussion. It doesn't hide him from 
 
 1. `composer require ekumanov/flarum-ext-side-threads` and enable the extension.
 2. Create a tag for side threads, normally hidden, and choose it in the extension settings. Nothing is moved until you do.
-3. Open a member's profile, then the moderation menu, and choose **Move replies to side threads**. Or flag him in one discussion from the menu on his post. Moderators can do both by default (permission: *Move members' replies to side threads*).
+3. Open a member's profile, then the moderation menu, and choose **Move replies to side threads**. Or start a side thread for him in one discussion from the menu on his post. Moderators can do both by default (permission: *Move members' replies to side threads*).
+4. If you use [ekumanov/flarum-ext-edge-cache](https://github.com/ekumanov/flarum-ext-edge-cache), update it too: it purges both discussions' cached pages when posts move.
 
 ## Commands
 

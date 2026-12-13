@@ -71,16 +71,14 @@ class DiscussionResourceFields
                 }),
 
             // For moderators on a discussion page: who is flagged in this
-            // discussion only. Null where per-discussion flags don't apply
-            // (private, a side thread, no destination tag), which also hides
-            // the post menu item.
-            Schema\Arr::make('sideThreadFlaggedUserIds')
+            // discussion and which side threads it has. Drives the line under
+            // the title and the post menu. Null where side threads don't apply
+            // (private, a side thread itself, no destination tag).
+            Schema\Arr::make('sideThreadOverview')
                 ->nullable()
                 ->visible(fn (Discussion $discussion, Context $context) => $context->showing(DiscussionResource::class)
                     && $context->getActor()->hasPermission(SideThreads::PERMISSION))
-                ->get(fn (Discussion $discussion) => $this->sideThreads->takesSideThreads($discussion)
-                    ? $this->sideThreads->flaggedUserIds($discussion)
-                    : null),
+                ->get(fn (Discussion $discussion) => $this->sideThreads->overview($discussion)),
         ];
     }
 }

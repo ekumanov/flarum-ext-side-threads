@@ -83,6 +83,7 @@ class SideThreadFlagEndpoint
         return [
             'meta' => [
                 'sideThreadFlaggedUserIds' => $this->sideThreads->flaggedUserIds($discussion),
+                'sideThreadOverview' => $this->sideThreads->overview($discussion),
             ],
         ];
     }

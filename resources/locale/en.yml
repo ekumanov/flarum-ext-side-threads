@@ -19,10 +19,33 @@ ekumanov-side-threads:
       enable_confirm: "Move {username}'s replies to side threads from now on?"
       disable_confirm: "Let {username}'s replies appear in discussions again? Existing side threads stay as they are."
     post_controls:
-      flag_button: "Send {username}'s replies here to a side thread"
+      start_button: Start a side thread…
+      move_button: Move to a side thread…
+      move_back_button: Move back to the discussion
+      move_back_confirm: "Move this post back to the discussion it came from, where it was?"
       unflag_button: "Let {username} reply here again"
-      flag_confirm: "From now on, {username}'s replies in this discussion go to a side thread of it. Everywhere else they reply as usual. Continue?"
       unflag_confirm: "Let {username}'s replies appear in this discussion again? Their side thread and its link stay as they are."
+    move_modal:
+      title: Move to a side thread
+      target_label: Move this post to
+      target_new: "A new side thread for {username}"
+      target_existing: "{username}'s side thread ({count, plural, one {# post} other {# posts}})"
+      no_target: This post can't go to a side thread here.
+      with_replies: Also move the replies to this post
+      flag: "Also send {username}'s future replies here to the side thread"
+      help: Its place in the discussion stays empty, and Move back puts it there again. Authors are notified.
+      submit: Move
+      moved: "{count, plural, one {Moved the post to a side thread.} other {Moved # posts to a side thread.}}"
+    overview:
+      label: "Side threads:"
+      thread_detail: "({count, plural, one {# post} other {# posts}})"
+      replies_go_there: new replies go there
+      everywhere: replies go to side threads everywhere
+      waiting: (replies go to a side thread, none started yet)
+    notifications:
+      post_moved_text: "{count, plural, one {Your post in {source} was moved to a side thread} other {# of your posts in {source} were moved to a side thread}}"
+    settings:
+      notify_post_moved_label: My post is moved to a side thread
 
   admin:
     permission:
