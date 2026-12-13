@@ -23,7 +23,7 @@ For a member who derails **one discussion**, a moderator works from the menu on 
 - **Start a side thread…** moves that post into a new side thread for him. The dialog also offers:
   - **Also send X's future replies here to the side thread**, ticked by default. His replies everywhere else stay where he writes them.
   - **Also move the replies to this post**: the posts in the discussion that quote or mention it.
-- **Move to a side thread…** on anyone's post (once the discussion has a side thread) moves it into an existing one. Use it to tidy up the answers to him. The dialog preselects the side thread the post answers into (it quotes or mentions a post that is there), else the author's own one, else the discussion's only side thread.
+- **Move to a side thread…** on anyone's post (once the discussion has a side thread) moves it into an existing one. Use it to tidy up the answers to him. The dialog lists the discussion's side threads to pick from (a new one for the author comes last) and preselects the one the post answers into (it quotes or mentions a post that is there), else the author's own, else the first.
 - **Move back to the discussion**, on a moved post inside the side thread, puts it back in exactly the place it came from.
 - **Let X reply here again** stops sending his replies to the side thread. His side thread and its marker stay.
 

@@ -38,23 +38,21 @@ export default class MoveToSideThreadModal extends FormModal {
   }
 
   /**
-   * The author's side thread here (existing, or a new one unless he started
-   * the discussion), then everyone else's.
+   * The discussion's existing side threads (the author's own first), then a
+   * new one for the author, unless he has one or started the discussion.
    */
   targetOptions() {
-    const options = [];
     const discussionAuthorId = Number(this.discussion.data.relationships?.user?.data?.id);
-    const ownThread = this.overview.threads.find((thread) => thread.userId === this.authorId);
+    const threads = [...this.overview.threads].sort((a, b) => (b.userId === this.authorId) - (a.userId === this.authorId));
+    const options = threads.map((thread) => ({
+      value: thread.id,
+      userId: thread.userId,
+      label: t('target_existing', { username: thread.name, count: thread.comments }),
+    }));
 
-    if (ownThread) {
-      options.push({ value: ownThread.id, userId: ownThread.userId, label: t('target_existing', { username: ownThread.name, count: ownThread.comments }) });
-    } else if (this.author && this.authorId !== discussionAuthorId) {
+    if (this.author && !threads.some((thread) => thread.userId === this.authorId) && this.authorId !== discussionAuthorId) {
       options.push({ value: 'new', userId: this.authorId, label: t('target_new', { username: this.author.displayName() }) });
     }
-
-    this.overview.threads
-      .filter((thread) => thread !== ownThread)
-      .forEach((thread) => options.push({ value: thread.id, userId: thread.userId, label: t('target_existing', { username: thread.name, count: thread.comments }) }));
 
     return options;
   }
@@ -64,19 +62,15 @@ export default class MoveToSideThreadModal extends FormModal {
    * 1. the side thread this post answers into (it quotes or mentions a post
    *    that now lives there: a reply to his side-threaded posts);
    * 2. the author's own side thread here;
-   * 3. the only side thread of the discussion, for an author who has none
-   *    (tidying up the answers to him);
-   * 4. a new side thread for the author.
+   * 3. the first existing side thread (tidying up the answers to him);
+   * 4. a new side thread for the author, when there is none yet.
    */
   defaultOption() {
     const threadIds = this.mentionedDiscussionIds();
-    const byValue = (value) => this.options.find((o) => o.value === value);
 
     return (
       this.options.find((o) => o.value !== 'new' && threadIds.includes(o.value)) ||
       this.options.find((o) => o.value !== 'new' && o.userId === this.authorId) ||
-      (this.overview.threads.length === 1 ? byValue(this.overview.threads[0].id) : null) ||
-      byValue('new') ||
       this.options[0]
     );
   }
