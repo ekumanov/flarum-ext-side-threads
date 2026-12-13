@@ -15,6 +15,7 @@ import extractText from 'flarum/common/utils/extractText';
 import SideThreadStartedPost from './components/SideThreadStartedPost';
 import MoveToSideThreadModal from './components/MoveToSideThreadModal';
 import PostMovedToSideThreadNotification from './components/PostMovedToSideThreadNotification';
+import { discussionIdLinkAttrs, discussionLinkAttrs } from './utils/discussionLink';
 
 export { default as SideThreadStartedPost } from './components/SideThreadStartedPost';
 
@@ -64,7 +65,7 @@ app.initializers.add('ekumanov-side-threads', () => {
       return (
         <Link
           className="SideThreadOverview-chip"
-          href={app.route('discussion', { id: thread.id })}
+          {...discussionIdLinkAttrs(thread.id)}
           title={extractText(t(state ? `overview.${state}_help` : 'overview.thread_help', { username: thread.name }))}
         >
           <strong>{thread.name}</strong> · {t('overview.thread_detail', { count: thread.comments })}
@@ -108,7 +109,7 @@ app.initializers.add('ekumanov-side-threads', () => {
       <div className="SideThreadHero">
         <Icon name="fas fa-code-branch" />{' '}
         {source
-          ? t('hero.side_thread_of', { source: <Link href={app.route.discussion(source)}>{source.title()}</Link> })
+          ? t('hero.side_thread_of', { source: <Link {...discussionLinkAttrs(source)}>{source.title()}</Link> })
           : t('hero.side_thread_orphan')}
       </div>,
       -10

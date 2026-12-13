@@ -1,6 +1,7 @@
 import app from 'flarum/forum/app';
 import EventPost from 'flarum/forum/components/EventPost';
 import Link from 'flarum/common/components/Link';
+import { discussionIdLinkAttrs } from '../utils/discussionLink';
 
 /**
  * The marker in a source discussion: "X continued in a side thread".
@@ -20,7 +21,7 @@ export default class SideThreadStartedPost extends EventPost {
 
     return {
       link: (
-        <Link className="SideThreadStartedPost-link" href={app.route('discussion', { id: threadId })}>
+        <Link className="SideThreadStartedPost-link" {...discussionIdLinkAttrs(threadId)}>
           {app.translator.trans('ekumanov-side-threads.forum.post_stream.side_thread_link')}
         </Link>
       ),
