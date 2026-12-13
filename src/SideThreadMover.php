@@ -118,10 +118,7 @@ class SideThreadMover
 
             $this->renumber($thread);
 
-            if (! $this->marker($source, $thread)) {
-                $first = $posts->sortBy('number')->first();
-                $this->placeMarker($source, $thread, (int) $first->number, $first->created_at);
-            }
+            $this->placeMarkerAfterMove($source, $thread, $posts);
 
             $this->refreshThread($thread);
             $this->refreshSource($source);
@@ -359,6 +356,44 @@ class SideThreadMover
             ->where('user_id', $thread->side_thread_user_id)
             ->get()
             ->first(fn (SideThreadStartedPost $marker) => (int) ($marker->content['threadId'] ?? 0) === (int) $thread->id);
+    }
+
+    /**
+     * Where the marker goes after posts left the source.
+     *
+     * Core numbers a new reply MAX(number) + 1. If the move took the end of
+     * the discussion, the freed numbers would go to the next replies, and a
+     * post moved back later would land at the end instead of its place. So
+     * then the marker takes the highest freed number (a new marker, or the
+     * existing one moved there): the gaps below it stay free. It also sits at
+     * the end, where his next reply would move it anyway.
+     *
+     * Otherwise a new marker takes the first gap, where the posts used to be,
+     * and an existing one stays put.
+     *
+     * @param Collection<int, Post> $posts the moved posts, with their original numbers
+     */
+    private function placeMarkerAfterMove(Discussion $source, Discussion $thread, Collection $posts): void
+    {
+        $byNumber = $posts->sortBy('number')->values();
+        $first = $byNumber->first();
+        $last = $byNumber->last();
+        $marker = $this->marker($source, $thread);
+
+        $tookTheEnd = ! $this->db->table('posts')
+            ->where('discussion_id', $source->id)
+            ->where('number', '>', $last->number)
+            ->exists();
+
+        if ($tookTheEnd) {
+            if ($marker) {
+                $this->db->table('posts')->where('id', $marker->id)->update(['number' => (int) $last->number]);
+            } else {
+                $this->placeMarker($source, $thread, (int) $last->number, $first->created_at);
+            }
+        } elseif (! $marker) {
+            $this->placeMarker($source, $thread, (int) $first->number, $first->created_at);
+        }
     }
 
     private function placeMarker(Discussion $source, Discussion $thread, int $number, $createdAt): void

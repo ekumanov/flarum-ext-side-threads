@@ -23,10 +23,10 @@ export default class MoveToSideThreadModal extends FormModal {
 
     this.options = this.targetOptions();
 
-    const own = this.options.find((o) => o.userId === this.authorId);
-    this.target = Stream((own || this.options[0])?.value);
+    const initial = this.defaultOption();
+    this.target = Stream(initial?.value);
     this.withReplies = Stream(false);
-    this.flag = Stream(own?.value === 'new');
+    this.flag = Stream(initial?.value === 'new');
   }
 
   className() {
@@ -57,6 +57,45 @@ export default class MoveToSideThreadModal extends FormModal {
       .forEach((thread) => options.push({ value: thread.id, userId: thread.userId, label: t('target_existing', { username: thread.name, count: thread.comments }) }));
 
     return options;
+  }
+
+  /**
+   * What the moderator most likely wants:
+   * 1. the side thread this post answers into (it quotes or mentions a post
+   *    that now lives there: a reply to his side-threaded posts);
+   * 2. the author's own side thread here;
+   * 3. the only side thread of the discussion, for an author who has none
+   *    (tidying up the answers to him);
+   * 4. a new side thread for the author.
+   */
+  defaultOption() {
+    const threadIds = this.mentionedDiscussionIds();
+    const byValue = (value) => this.options.find((o) => o.value === value);
+
+    return (
+      this.options.find((o) => o.value !== 'new' && threadIds.includes(o.value)) ||
+      this.options.find((o) => o.value !== 'new' && o.userId === this.authorId) ||
+      (this.overview.threads.length === 1 ? byValue(this.overview.threads[0].id) : null) ||
+      byValue('new') ||
+      this.options[0]
+    );
+  }
+
+  /**
+   * Discussion ids the post's mentions link to. Core refreshes a mention's
+   * discussion on render, so a mention of a moved post links into its side
+   * thread.
+   */
+  mentionedDiscussionIds() {
+    const html = this.post.contentHtml?.() || '';
+    if (!html.includes('PostMention')) return [];
+
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+
+    return [...doc.querySelectorAll('a.PostMention')]
+      .map((a) => /\/d\/(\d+)/.exec(a.getAttribute('href') || '')?.[1])
+      .filter(Boolean)
+      .map(Number);
   }
 
   selected() {

@@ -188,7 +188,6 @@ app.initializers.add('ekumanov-side-threads', () => {
     const isFirstPost = discussion.data.relationships?.firstPost?.data?.id === post.id();
     const discussionAuthorId = discussion.data.relationships?.user?.data?.id;
     const userId = user ? Number(user.id()) : null;
-    const hasOwnThread = overview.threads.some((thread) => thread.userId === userId);
     const canStart = user && user.id() !== discussionAuthorId;
 
     if (!isFirstPost && (overview.threads.length || canStart)) {
@@ -207,7 +206,7 @@ app.initializers.add('ekumanov-side-threads', () => {
             })
           }
         >
-          {t(hasOwnThread || !canStart ? 'post_controls.move_button' : 'post_controls.start_button')}
+          {t(overview.threads.length ? 'post_controls.move_button' : 'post_controls.start_button')}
         </Button>
       );
     }

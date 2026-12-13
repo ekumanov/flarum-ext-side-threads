@@ -161,7 +161,8 @@ class MoveTest extends SideThreadsTestCase
         // An older post lands between them: the side thread is renumbered.
         $this->ok($this->move(12, (string) $thread));
         $this->assertSame([1 => 11, 2 => 12, 3 => 14], $this->stream($thread));
-        $this->assertSame([1 => 10, 2 => 'marker', 4 => 13], $this->stream(self::D));
+        // Moving #5 took the end: the marker followed to the highest gap.
+        $this->assertSame([1 => 10, 4 => 13, 5 => 'marker'], $this->stream(self::D));
         $this->assertSame(3, (int) $this->discussion($thread)->comment_count);
         $this->assertSame(2, (int) $this->discussion(self::D)->comment_count, 'source: opening post + mod');
     }
@@ -181,15 +182,16 @@ class MoveTest extends SideThreadsTestCase
     public function test_moving_back_restores_the_exact_place_and_an_emptied_side_thread_goes(): void
     {
         $thread = $this->ok($this->move(11, 'new', withReplies: true))['threadId'];
+        $this->assertSame([1 => 10, 2 => 'marker', 4 => 13, 5 => 14], $this->stream(self::D));
         $this->ok($this->move(14, $thread));
-        $this->assertSame([1 => 10, 2 => 'marker', 4 => 13], $this->stream(self::D));
+        $this->assertSame([1 => 10, 4 => 13, 5 => 'marker'], $this->stream(self::D));
 
-        // Post 11 held the marker's gap: the marker moves to the next gap.
         $meta = $this->ok($this->moveBack(11));
         $this->assertSame(['discussionId' => self::D, 'number' => 2, 'threadDeleted' => false], $meta);
-        $this->assertSame([1 => 10, 2 => 11, 3 => 'marker', 4 => 13], $this->stream(self::D));
+        $this->assertSame([1 => 10, 2 => 11, 4 => 13, 5 => 'marker'], $this->stream(self::D));
         $this->assertSame(12, (int) $this->discussion($thread)->first_post_id);
 
+        // Post 14's place holds the marker: the marker moves to the next gap.
         $this->ok($this->moveBack(14));
         $this->assertSame([1 => 10, 2 => 11, 3 => 'marker', 4 => 13, 5 => 14], $this->stream(self::D));
 
@@ -204,17 +206,36 @@ class MoveTest extends SideThreadsTestCase
         $this->assertSame(14, (int) $source->last_post_id);
     }
 
-    public function test_a_post_whose_number_was_taken_comes_back_at_the_end(): void
+    public function test_moving_the_end_keeps_its_numbers_for_moving_back(): void
     {
-        // The last post leaves; the next reply takes its number.
-        $thread = $this->ok($this->move(11, 'new'))['threadId'];
+        // #4 and #5 leave: the marker takes #5, so the next reply gets #6
+        // and #4 stays free.
+        $thread = $this->ok($this->move(13, 'new'))['threadId'];
         $this->ok($this->move(14, $thread));
+        $this->assertSame([1 => 10, 2 => 11, 3 => 12, 5 => 'marker'], $this->stream(self::D));
+
         $this->assertSame(201, $this->reply(self::BOB, self::D, 'Next')->getStatusCode());
-        $next = (int) $this->database()->table('posts')->where('discussion_id', self::D)->where('number', 5)->value('id');
+        $next = (int) $this->database()->table('posts')->where('discussion_id', self::D)->where('number', 6)->value('id');
         $this->assertGreaterThan(14, $next);
 
-        $this->assertSame(6, $this->ok($this->moveBack(14))['number']);
-        $this->assertSame([1 => 10, 2 => 'marker', 3 => 12, 4 => 13, 5 => $next, 6 => 14], $this->stream(self::D));
+        $this->assertSame(4, $this->ok($this->moveBack(13))['number']);
+        $this->assertSame(5, $this->ok($this->moveBack(14))['number']);
+        $this->assertSame([1 => 10, 2 => 11, 3 => 12, 4 => 13, 5 => 14, 6 => $next], $this->stream(self::D));
+    }
+
+    public function test_a_post_whose_number_was_taken_comes_back_at_the_end(): void
+    {
+        $this->ok($this->move(11, 'new', withReplies: true));
+        $this->assertSame([1 => 10, 2 => 'marker', 4 => 13, 5 => 14], $this->stream(self::D));
+
+        // Something outside this extension filled the gap (say, a merge).
+        $this->database()->table('posts')->insert([
+            'id' => 20, 'discussion_id' => self::D, 'number' => 3, 'user_id' => self::BOB, 'type' => 'comment',
+            'content' => '<t><p>Filler</p></t>', 'created_at' => Carbon::parse('2026-02-01 10:02:30'), 'is_private' => 0,
+        ]);
+
+        $this->assertSame(6, $this->ok($this->moveBack(12))['number']);
+        $this->assertSame([1 => 10, 2 => 'marker', 3 => 20, 4 => 13, 5 => 14, 6 => 12], $this->stream(self::D));
     }
 
     public function test_only_moderators_move_and_only_what_may_move(): void

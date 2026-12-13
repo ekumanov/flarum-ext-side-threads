@@ -23,7 +23,7 @@ For a member who derails **one discussion**, a moderator works from the menu on 
 - **Start a side thread…** moves that post into a new side thread for him. The dialog also offers:
   - **Also send X's future replies here to the side thread**, ticked by default. His replies everywhere else stay where he writes them.
   - **Also move the replies to this post**: the posts in the discussion that quote or mention it.
-- **Move to a side thread…** on anyone's post (once the discussion has a side thread) moves it into an existing one. Use it to tidy up the answers to him.
+- **Move to a side thread…** on anyone's post (once the discussion has a side thread) moves it into an existing one. Use it to tidy up the answers to him. The dialog preselects the side thread the post answers into (it quotes or mentions a post that is there), else the author's own one, else the discussion's only side thread.
 - **Move back to the discussion**, on a moved post inside the side thread, puts it back in exactly the place it came from.
 - **Let X reply here again** stops sending his replies to the side thread. His side thread and its marker stay.
 
@@ -31,11 +31,11 @@ Moderators see a line under the discussion title listing its side threads and wh
 
 What a move does:
 
-- The discussion keeps a gap where each moved post was, so every other post keeps its number and links. The marker takes the first gap.
+- The discussion keeps a gap where each moved post was, so every other post keeps its number and links. The marker takes the first gap; when the move took the end of the discussion, it takes the last one instead, so new replies number after the gaps and Move back still finds its place.
 - The side thread is ordered by date (it is renumbered when an older post arrives). Post mentions follow the post.
 - The authors of moved posts are notified (members can turn this off in their notification settings).
 - The first post of a discussion, private discussions and the discussion's own author (as the owner of a new side thread) are left out. So is a post whose author ignores a member in side-thread mode, because the author could no longer see it in his side thread.
-- If the moved post was the last one and the next reply took its number, Move back puts it at the end.
+- If a moved post's number was taken anyway (say, by a merge), Move back puts it at the end.
 
 Per-discussion side threads don't hide him from the members who ignore him and show no badge; both belong to side-thread mode.
 
