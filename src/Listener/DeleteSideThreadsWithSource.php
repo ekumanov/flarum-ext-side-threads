@@ -95,14 +95,7 @@ class DeleteSideThreadsWithSource
 
     private function removeMarkers(Discussion $thread): void
     {
-        // Post subclasses share the posts table with no type scope of their
-        // own: without the type condition this would match his comments too.
-        SideThreadStartedPost::query()
-            ->where('type', SideThreadStartedPost::$type)
-            ->where('discussion_id', $thread->side_thread_source_id)
-            ->where('user_id', $thread->side_thread_user_id)
-            ->get()
-            ->filter(fn (SideThreadStartedPost $marker) => (int) ($marker->content['threadId'] ?? 0) === (int) $thread->id)
+        SideThreadStartedPost::of((int) $thread->side_thread_source_id, $thread)
             ->each(fn (SideThreadStartedPost $marker) => $marker->delete());
     }
 }

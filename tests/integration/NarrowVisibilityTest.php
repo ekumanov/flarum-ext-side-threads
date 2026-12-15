@@ -103,6 +103,26 @@ class NarrowVisibilityTest extends SideThreadsTestCase
         $this->assertContains('5', $this->listed(self::BOB, ''));
     }
 
+    public function test_a_restricted_side_thread_stays_restricted_after_its_member_is_deleted(): void
+    {
+        $this->sideThreadRow(50, 2);
+        $this->prepareDatabase([
+            Post::class => [
+                ['id' => 52, 'discussion_id' => 50, 'number' => 2, 'user_id' => self::MOD, 'type' => 'comment', 'content' => '<t><p>Staff reply</p></t>', 'created_at' => '2026-01-02 11:00:00', 'is_private' => 0],
+            ],
+        ]);
+
+        $response = $this->send($this->request('DELETE', '/api/users/'.self::PASH, ['authenticatedAs' => 1]));
+        $this->assertSame(204, $response->getStatusCode(), (string) $response->getBody());
+
+        $this->assertNotNull($this->database()->table('discussions')->find(50));
+        $this->assertNotNull($this->database()->table('posts')->find(52), 'other people\'s posts survive');
+        $this->assertSame(404, $this->get('/api/discussions/50', self::BOB)->getStatusCode());
+        $this->assertSame(404, $this->get('/api/posts/52', self::BOB)->getStatusCode());
+        $this->assertNotContains('50', $this->listed(self::BOB));
+        $this->assertContains('50', $this->listed(self::MOD));
+    }
+
     public function test_an_orphan_side_thread_is_staff_only_even_when_it_is_the_only_one(): void
     {
         $this->sideThreadRow(60, null);

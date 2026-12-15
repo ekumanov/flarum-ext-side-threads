@@ -47,6 +47,25 @@ class VisibilityTest extends SideThreadsTestCase
         $this->assertSame(200, $this->get('/api/discussions/5', self::ALICE)->getStatusCode());
     }
 
+    public function test_an_ignorer_still_sees_posts_and_discussions_of_deleted_members(): void
+    {
+        $db = $this->database();
+        $db->table('discussions')->insert(['id' => 40, 'title' => 'By a deleted member', 'user_id' => null, 'comment_count' => 1, 'last_post_number' => 1, 'created_at' => '2026-01-01 10:00:00', 'is_private' => 0]);
+        $db->table('discussion_tag')->insert(['discussion_id' => 40, 'tag_id' => 1]);
+        $db->table('posts')->insert([
+            ['id' => 41, 'discussion_id' => 40, 'number' => 1, 'user_id' => null, 'type' => 'comment', 'content' => '<t><p>Orphan</p></t>', 'created_at' => '2026-01-01 10:00:00', 'is_private' => 0],
+            ['id' => 42, 'discussion_id' => 5, 'number' => 3, 'user_id' => null, 'type' => 'comment', 'content' => '<t><p>Orphan reply</p></t>', 'created_at' => '2026-01-01 11:00:00', 'is_private' => 0],
+        ]);
+        $db->table('discussions')->where('id', 40)->update(['first_post_id' => 41, 'last_post_id' => 41]);
+
+        // Alice ignores pash: she loses him, not everyone whose account is gone.
+        $this->assertSame(200, $this->get('/api/discussions/40', self::ALICE)->getStatusCode());
+        $this->assertSame(200, $this->get('/api/posts/41', self::ALICE)->getStatusCode());
+        $this->assertSame(200, $this->get('/api/posts/42', self::ALICE)->getStatusCode());
+        $this->assertSame(404, $this->get('/api/posts/6', self::ALICE)->getStatusCode());
+        $this->assertSame(404, $this->get('/api/discussions/2', self::ALICE)->getStatusCode(), 'restricted stays restricted');
+    }
+
     public function test_the_discussion_list_of_an_ignorer_leaves_him_out(): void
     {
         $thread = $this->makeSideThread();

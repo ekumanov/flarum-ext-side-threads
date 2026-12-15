@@ -28,7 +28,8 @@ class ScopePostVisibility
     public function __invoke(User $actor, Builder $query): void
     {
         if ($hidden = $this->hiddenAuthors->for($actor)) {
-            $query->whereNotIn('posts.user_id', $hidden);
+            // NOT IN alone drops rows whose author was deleted (NULL).
+            $query->where(fn ($q) => $q->whereNull('posts.user_id')->orWhereNotIn('posts.user_id', $hidden));
         }
     }
 }

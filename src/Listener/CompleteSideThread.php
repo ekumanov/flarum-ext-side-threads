@@ -76,14 +76,7 @@ class CompleteSideThread
 
     private function placeMarker(Discussion $source, Discussion $thread): void
     {
-        // Post subclasses share the posts table with no type scope of their
-        // own: without the type condition this would match his comments too.
-        $markers = SideThreadStartedPost::query()
-            ->where('type', SideThreadStartedPost::$type)
-            ->where('discussion_id', $source->id)
-            ->where('user_id', $thread->side_thread_user_id)
-            ->get()
-            ->filter(fn (SideThreadStartedPost $marker) => (int) ($marker->content['threadId'] ?? 0) === (int) $thread->id);
+        $markers = SideThreadStartedPost::of((int) $source->id, $thread);
 
         $current = $markers->sortByDesc('number')->first();
 

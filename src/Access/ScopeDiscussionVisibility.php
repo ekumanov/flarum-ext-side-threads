@@ -44,7 +44,8 @@ class ScopeDiscussionVisibility
     public function __invoke(User $actor, Builder $query): void
     {
         if ($hidden = $this->hiddenAuthors->for($actor)) {
-            $query->whereNotIn('discussions.user_id', $hidden);
+            // NOT IN alone drops rows whose author was deleted (NULL).
+            $query->where(fn ($q) => $q->whereNull('discussions.user_id')->orWhereNotIn('discussions.user_id', $hidden));
         }
 
         if (self::$depth > 0) {

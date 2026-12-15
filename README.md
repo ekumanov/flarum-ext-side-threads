@@ -54,6 +54,10 @@ Per-discussion side threads don't hide him from the members who ignore him and s
 3. Open a member's profile, then the moderation menu, and choose **Move replies to side threads**. Or start a side thread for him in one discussion from the menu on his post. Moderators can do both by default (permission: *Move members' replies to side threads*).
 4. If you use [ekumanov/flarum-ext-edge-cache](https://github.com/ekumanov/flarum-ext-edge-cache), update it too: it purges both discussions' cached pages when posts move.
 
+## Deleting a member
+
+Deleting a member's account keeps his side threads, like Flarum keeps his posts: other members' replies and the posts moderators moved there stay, and each side thread still follows its source's visibility. (Up to v1.2.2, deleting the member deleted his side threads with everything in them.)
+
 ## Commands
 
 - `php flarum side-threads:sweep` deletes empty side threads left behind by a reply that was rejected after its side thread was created (anti-spam, for example). It runs hourly through the scheduler.
@@ -66,7 +70,7 @@ DB_DRIVER=mysql DB_HOST=127.0.0.1 DB_PORT=3306 DB_DATABASE=flarum_test DB_USERNA
 DB_DRIVER=mysql … composer test
 ```
 
-They run against Flarum 2.0 and 2.1.
+They run against Flarum 2.0 and 2.1, on MySQL: `composer test:setup` without the `DB_*` variables falls back to SQLite, where foreign keys behave differently.
 
 ## License
 

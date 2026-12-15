@@ -12,6 +12,8 @@ namespace Ekumanov\SideThreads\Post;
 use Carbon\Carbon;
 use Flarum\Discussion\Discussion;
 use Flarum\Post\AbstractEventPost;
+use Flarum\User\User;
+use Illuminate\Support\Collection;
 
 /**
  * The marker left in a source discussion where a member's side thread starts:
@@ -29,9 +31,30 @@ class SideThreadStartedPost extends AbstractEventPost
         $post = new static();
         $post->content = ['threadId' => (int) $thread->id];
         $post->discussion_id = $source->id;
-        $post->user_id = $thread->side_thread_user_id;
+        // A deleted member keeps his side threads (the column has no foreign
+        // key): a marker placed after that has no author, like his old ones.
+        $post->user_id = User::query()->whereKey($thread->side_thread_user_id)->exists() ? $thread->side_thread_user_id : null;
         $post->created_at = Carbon::now();
 
         return $post;
+    }
+
+    /**
+     * The markers of one side thread in its source. Not narrowed by author:
+     * a deleted member's markers keep no user_id.
+     *
+     * @return Collection<int, static>
+     */
+    public static function of(int $sourceId, Discussion $thread): Collection
+    {
+        // Post subclasses share the posts table with no type scope of their
+        // own: without the type condition this would match comments too.
+        return static::query()
+            ->where('type', static::$type)
+            ->where('discussion_id', $sourceId)
+            ->get()
+            ->filter(fn (self $marker) => (int) ($marker->content['threadId'] ?? 0) === (int) $thread->id)
+            ->values()
+            ->toBase();
     }
 }

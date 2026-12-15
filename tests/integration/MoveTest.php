@@ -206,6 +206,36 @@ class MoveTest extends SideThreadsTestCase
         $this->assertSame(14, (int) $source->last_post_id);
     }
 
+    public function test_deleting_the_member_keeps_the_side_thread_and_everyone_elses_posts(): void
+    {
+        // Alice's thread holds her post and Bob's reply to it.
+        $thread = $this->ok($this->move(11, 'new', withReplies: true))['threadId'];
+        $this->assertSame([1 => 11, 2 => 12], $this->stream($thread));
+
+        $response = $this->send($this->request('DELETE', '/api/users/'.self::ALICE, ['authenticatedAs' => 1]));
+        $this->assertSame(204, $response->getStatusCode(), (string) $response->getBody());
+
+        // Core keeps a deleted member's posts (author set to null); her side
+        // thread, and Bob's reply in it, must survive too.
+        $row = $this->discussion($thread);
+        $this->assertNotNull($row, 'the side thread survives its member');
+        $this->assertSame([1 => 11, 2 => 12], $this->stream($thread));
+        $this->assertSame(self::ALICE, (int) $row->side_thread_user_id, 'still marked as a side thread');
+        $this->assertSame(2, $this->database()->table('side_thread_moves')->count());
+
+        // Moderators still see the source, its overview and the thread.
+        $this->assertSame(200, $this->get('/api/discussions/'.self::D, self::MOD)->getStatusCode());
+        $this->assertSame(200, $this->get('/api/discussions/'.$thread, self::MOD)->getStatusCode());
+        $this->assertSame(200, $this->get('/api/discussions/'.$thread, self::BOB)->getStatusCode());
+
+        // And can still move the posts back, marker and all.
+        $this->ok($this->moveBack(12));
+        $meta = $this->ok($this->moveBack(11));
+        $this->assertTrue($meta['threadDeleted']);
+        $this->assertSame([1 => 10, 2 => 11, 3 => 12, 4 => 13, 5 => 14], $this->stream(self::D));
+        $this->assertNull($this->database()->table('posts')->find(11)->user_id);
+    }
+
     public function test_moving_the_end_keeps_its_numbers_for_moving_back(): void
     {
         // #4 and #5 leave: the marker takes #5, so the next reply gets #6

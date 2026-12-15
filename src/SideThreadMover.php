@@ -349,13 +349,7 @@ class SideThreadMover
 
     private function marker(Discussion $source, Discussion $thread): ?SideThreadStartedPost
     {
-        // Type condition: see CompleteSideThread.
-        return SideThreadStartedPost::query()
-            ->where('type', SideThreadStartedPost::$type)
-            ->where('discussion_id', $source->id)
-            ->where('user_id', $thread->side_thread_user_id)
-            ->get()
-            ->first(fn (SideThreadStartedPost $marker) => (int) ($marker->content['threadId'] ?? 0) === (int) $thread->id);
+        return SideThreadStartedPost::of((int) $source->id, $thread)->first();
     }
 
     /**
