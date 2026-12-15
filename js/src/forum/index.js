@@ -60,15 +60,17 @@ app.initializers.add('ekumanov-side-threads', () => {
     // on a phone. A chip with a side thread links to it (a big tap target).
     const flaggedIds = overview.flagged.map((member) => member.id);
     const chips = overview.threads.map((thread) => {
+      // A deleted member's side thread stays; the server sends no name for him.
+      const name = thread.name || extractText(app.translator.trans('core.lib.username.deleted_text'));
       const state = thread.global ? 'everywhere' : flaggedIds.includes(thread.userId) ? 'replies_go_there' : null;
 
       return (
         <Link
           className="SideThreadOverview-chip"
           {...discussionIdLinkAttrs(thread.id)}
-          title={extractText(t(state ? `overview.${state}_help` : 'overview.thread_help', { username: thread.name }))}
+          title={extractText(t(state ? `overview.${state}_help` : 'overview.thread_help', { username: name }))}
         >
-          <strong>{thread.name}</strong> · {t('overview.thread_detail', { count: thread.comments })}
+          <strong>{name}</strong> · {t('overview.thread_detail', { count: thread.comments })}
           {state ? <> · {t(`overview.${state}`)}</> : null}
         </Link>
       );

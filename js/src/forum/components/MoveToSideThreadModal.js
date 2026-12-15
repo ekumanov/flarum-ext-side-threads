@@ -43,7 +43,8 @@ export default class MoveToSideThreadModal extends FormModal {
    */
   targetOptions() {
     const discussionAuthorId = Number(this.discussion.data.relationships?.user?.data?.id);
-    const threads = [...this.overview.threads].sort((a, b) => (b.userId === this.authorId) - (a.userId === this.authorId));
+    // A deleted member's side thread (no name) takes no new posts.
+    const threads = this.overview.threads.filter((thread) => thread.name).sort((a, b) => (b.userId === this.authorId) - (a.userId === this.authorId));
     const options = threads.map((thread) => ({
       value: thread.id,
       userId: thread.userId,
