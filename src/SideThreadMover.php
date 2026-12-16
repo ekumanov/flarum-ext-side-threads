@@ -198,6 +198,7 @@ class SideThreadMover
                 $threadDeleted = true;
             } else {
                 $this->refreshThread($thread);
+                $this->refreshMoveNotifications($thread);
             }
 
             $this->refreshSource($source);
@@ -345,6 +346,43 @@ class SideThreadMover
         $this->db->table('posts')->whereIn('id', $ids)->update([
             'number' => $this->db->raw('CASE '.$this->db->getQueryGrammar()->wrap('id').' '.$cases.' END'),
         ]);
+
+        $this->refreshMoveNotifications($thread);
+    }
+
+    /**
+     * A "moved to a side thread" notification opens the thread at a number,
+     * stored when it was sent. Renumbering, or a post moving back, can give
+     * that number to someone else's post: point each of the thread's move
+     * notifications at the first of ITS posts still in the thread, or at the
+     * thread's start (null) once none is left. The post ids are in the data.
+     */
+    private function refreshMoveNotifications(Discussion $thread): void
+    {
+        $rows = $this->db->table('notifications')
+            ->where('type', PostMovedToSideThreadBlueprint::getType())
+            ->where('subject_id', $thread->id)
+            ->get(['id', 'data']);
+
+        foreach ($rows as $row) {
+            $data = json_decode((string) $row->data, true);
+
+            if (! is_array($data) || empty($data['postIds']) || ! is_array($data['postIds'])) {
+                continue;
+            }
+
+            $first = $this->db->table('posts')
+                ->whereIn('id', array_map('intval', $data['postIds']))
+                ->where('discussion_id', $thread->id)
+                ->whereNull('hidden_at')
+                ->min('number');
+            $number = $first === null ? null : (int) $first;
+
+            if (($data['number'] ?? null) !== $number) {
+                $data['number'] = $number;
+                $this->db->table('notifications')->where('id', $row->id)->update(['data' => json_encode($data)]);
+            }
+        }
     }
 
     private function marker(Discussion $source, Discussion $thread): ?SideThreadStartedPost

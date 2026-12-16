@@ -206,6 +206,35 @@ class MoveTest extends SideThreadsTestCase
         $this->assertSame(14, (int) $source->last_post_id);
     }
 
+    /**
+     * @return array<int, int|null> notification id => the number it opens
+     */
+    private function moveNotificationNumbers(int $thread): array
+    {
+        return $this->database()->table('notifications')
+            ->where('type', 'postMovedToSideThread')->where('subject_id', $thread)->orderBy('id')
+            ->pluck('data', 'id')
+            ->map(fn ($data) => json_decode($data, true)['number'] ?? null)
+            ->all();
+    }
+
+    public function test_a_move_notification_keeps_opening_its_own_post(): void
+    {
+        $thread = $this->ok($this->move(14, 'new'))['threadId'];
+        $this->assertSame([1], array_values($this->moveNotificationNumbers($thread)));
+
+        // An older post of hers arrives: renumbering gives #1 to post 11, so
+        // the first notification must now open #2, where post 14 went.
+        $this->ok($this->move(11, $thread));
+        $this->assertSame([1 => 11, 2 => 14], $this->stream($thread));
+        $this->assertSame([2, 1], array_values($this->moveNotificationNumbers($thread)));
+
+        // Post 11 goes back: its notification falls back to the thread start
+        // rather than whatever post takes #1 next.
+        $this->ok($this->moveBack(11));
+        $this->assertSame([2, null], array_values($this->moveNotificationNumbers($thread)));
+    }
+
     public function test_deleting_the_member_keeps_the_side_thread_and_everyone_elses_posts(): void
     {
         // Alice's thread holds her post and Bob's reply to it.
