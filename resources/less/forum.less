@@ -24,6 +24,14 @@
   margin-top: 2px;
 }
 
+// Core pulls these inline items 4px together, so the notice ran into the title.
+// The gap goes on the item before it: a notice that wraps then stays aligned.
+@media @tablet-up {
+  .ComposerBody-header > li:has(+ .item-sideThreadNotice) {
+    margin-inline-end: 10px;
+  }
+}
+
 .SideThreadOverview {
   display: flex;
   flex-wrap: wrap;
